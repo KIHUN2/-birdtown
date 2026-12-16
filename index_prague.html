@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>새가 되어, 프라하</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 동네 산책처럼 다정하고 가벼운 게임 톤
+   IDEA: 새의 눈으로 본 우리 동네 여행 수첩 — 도장을 모으는 여행
+   PICTURE: 화면 전체가 3D 삼송·동산 하늘, HUD는 종이 수첩 조각처럼 얹힘
+   COLOUR and TYPE: 하늘 파랑 주조, 잎 초록 보조, 산호색 강조 / Jua 제목 + Noto Sans KR 본문
+   LAYOUT: 네 모서리 패널 + 상단 나침반, 휴대폰에선 패널 축소·터치 버튼 */
+:root{color-scheme:light dark;--sky:#2d7fd3;--deep:#123a66;--leaf:#3aa76d;--coral:#ff6b4a;
+  --paper:light-dark(rgba(255,253,248,.93),rgba(20,30,48,.9));--ink:light-dark(#1d2b3a,#eef3f9);--mute:light-dark(#5b6b7c,#a9b7c7);--line:light-dark(rgba(29,43,58,.12),rgba(255,255,255,.14))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd0f5;color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,canvas:focus-visible,input:focus-visible+span{outline:3px solid var(--coral);outline-offset:2px}
+.panel{position:fixed;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(10,40,80,.18);padding:10px 14px;backdrop-filter:blur(6px)}
+.tl{top:12px;left:12px;width:250px}.tr{top:12px;right:12px;padding:6px}.bl{bottom:12px;left:12px}.br{bottom:12px;right:12px}
+.tc{top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px}
+.bname{display:flex;align-items:center;gap:8px;font-family:Jua,sans-serif;font-size:20px}
+.bname #bIcon svg{width:44px;height:28px;display:block}
+#modeTag{margin-left:auto;font:600 12px "Noto Sans KR";color:var(--mute)}
+.meter{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:6px 0 4px;font-size:13px}
+.bar{height:12px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#4fc07d,var(--leaf));border-radius:8px;transition:width .15s}
+.bar i.low{background:linear-gradient(90deg,var(--coral),#ff9a6a)}
+#stNum{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;white-space:nowrap}
+.readouts{display:flex;gap:18px}.readouts small{display:block;color:var(--mute);font-size:12px}.readouts b{font:24px Jua,sans-serif;font-variant-numeric:tabular-nums}
+#arrow{width:34px;height:34px;transition:transform .1s linear}
+.tc small{display:block;color:var(--mute);font-size:12px;line-height:1.2}.tc b{font:19px Jua,sans-serif}.tc span{margin-left:8px;color:var(--sky);font-weight:800;white-space:nowrap}
+#mini{width:190px;height:190px;display:block;border-radius:12px}
+.bl small{font:16px Jua,sans-serif}
+#stamps{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:13px}
+#stamps li{display:flex;align-items:center;gap:6px;color:var(--mute)}
+#stamps .dot{width:14px;height:14px;border-radius:50%;border:2px dashed var(--mute);flex:none}
+#stamps li.got{color:var(--ink);font-weight:600}#stamps li.got .dot{border:0;background:var(--leaf);box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}
+.counts{display:flex;gap:16px;font-size:14px;margin-bottom:8px}.counts b{font:22px Jua,sans-serif;color:#d89a00}.counts span+span b{color:#d0567a}
+.btns{display:flex;gap:6px}.btns button,.ghost{border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 12px;min-height:40px}
+#state{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}
+#toast{position:fixed;top:92px;left:50%;transform:translate(-50%,-8px);background:var(--deep);color:#fff;padding:10px 18px;border-radius:18px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#credit{position:fixed;bottom:4px;left:50%;transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.9);text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
+#touch{display:none}
+@media (pointer:coarse){#touch{display:block}#state{bottom:150px}}
+#touch button{position:fixed;width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.78);font:22px Jua,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.2);touch-action:none;user-select:none}
+#touch button.on{background:var(--coral);color:#fff}
+#touch [data-t=l]{left:18px;bottom:96px}#touch [data-t=r]{left:96px;bottom:96px}
+#touch [data-t=u]{right:110px;bottom:150px}#touch [data-t=d]{right:110px;bottom:76px}
+#touch .tk{right:110px;bottom:224px;font-size:15px}#touch .hb{font-size:13px;width:64px;height:48px;border-radius:24px}#touch .hl{left:18px;bottom:180px}#touch .hr{left:90px;bottom:180px}#touch .hd{left:54px;bottom:236px}
+#touch [data-t=f]{right:18px;bottom:96px;width:84px;height:84px;font-size:18px;background:rgba(255,236,220,.9)}
+.tabs{display:flex;gap:6px;margin-bottom:4px}.tabs button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font:600 12.5px "Noto Sans KR";min-height:30px}.tabs button[aria-pressed=true]{background:var(--sky);color:#fff;border-color:var(--sky)}
+.mob{display:none}
+.zone{margin-top:6px;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;display:inline-block}.zone.in{background:#e3f4ea;color:#23784a}.zone.out{background:#ffe6dc;color:#c2441f}
+#disc{list-style:none;margin:6px 0 0;padding:0 4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-size:12.5px;max-width:460px;max-height:min(260px,34vh);overflow:auto}
+#disc li{display:flex;align-items:center;gap:6px;color:var(--mute)}#disc .dot{width:13px;height:13px;border-radius:50%;border:2px dashed var(--mute);flex:none}
+#disc li.cat{grid-column:1/-1;font:13px Jua,sans-serif;color:var(--sky);margin-top:6px}#disc li.cat:first-child{margin-top:0}
+#disc li.got{color:var(--ink);font-weight:600}#disc li.got .dot{border:0;background:var(--leaf);box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}
+#discN{font:600 12px "Noto Sans KR";color:var(--mute);font-style:normal;margin-left:6px}
+#coinNext{display:block;font-size:11px;color:var(--mute)}
+#speedfx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.0) 0deg 5deg,rgba(255,255,255,.35) 5deg 5.6deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 28%,#000 70%);mask:radial-gradient(circle at 50% 50%,transparent 28%,#000 70%)}
+@media (prefers-reduced-motion:reduce){#speedfx{display:none}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.go{animation:fl .5s ease-out}@keyframes fl{0%{opacity:.75}100%{opacity:0}}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#9fd0f5;font:24px Jua,sans-serif;color:#123a66;z-index:5}#loading[hidden]{display:none}
+.home{margin:8px 0;font-size:15px}.home span{color:var(--coral);font-weight:800}
+@media (prefers-reduced-motion:reduce){#flash.go{animation:none}}
+/* 시작 · 도움말 */
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:linear-gradient(180deg,rgba(18,58,102,.55),rgba(45,127,211,.25));overflow:auto}
+.overlay[hidden],#hud[hidden]{display:none}
+.card{background:var(--paper);border-radius:22px;padding:clamp(18px,3vw,30px);width:min(1080px,100%);box-shadow:0 20px 60px rgba(8,30,60,.35)}
+h1{font:clamp(32px,5vw,48px)/1.05 Jua,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:21px Jua,sans-serif;margin:14px 0 8px}
+.lede{margin:0;color:var(--mute);max-width:62ch}
+#birds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bird{text-align:left;border:2px solid var(--line);background:transparent;border-radius:16px;padding:12px;transition:.15s}
+.bird[aria-pressed=true]{border-color:var(--coral);background:light-dark(#fff4ef,#3a2a2a);box-shadow:0 6px 18px rgba(255,107,74,.25)}
+.bird .art{background:linear-gradient(180deg,#bfe3ff,#e8f5ff);border-radius:12px;padding:4px 8px}
+.bird .art svg{width:100%;height:64px;display:block}
+.bt{display:flex;align-items:baseline;gap:8px;margin-top:8px}.bt b{font:22px Jua,sans-serif}
+.perk{font-size:12px;font-weight:600;color:#fff;background:var(--sky);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.bird p{margin:2px 0 6px;font-size:13px;color:var(--mute);min-height:3em;line-height:1.45}
+.bird dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:0;font-size:12px;align-items:center}
+.bird dd{margin:0;height:8px;background:var(--line);border-radius:6px;overflow:hidden}.bird dd i{display:block;height:100%;background:var(--sky)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}
+.modes{display:grid;gap:10px}
+.modes label{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+.modes input{position:absolute;opacity:0}
+.modes label:has(input:checked){border-color:var(--leaf);background:light-dark(#effaf3,#1f3328)}
+.modes b{font:19px Jua,sans-serif;display:block}.modes small{color:var(--mute)}
+.mapwrap{display:flex;gap:14px;align-items:flex-start}
+#homeMap{width:min(220px,100%);aspect-ratio:1;border-radius:14px;cursor:crosshair;border:1px solid var(--line);flex:none}
+.note{font-size:13px;color:var(--mute);margin:0}
+.go{margin-top:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.primary{border:0;background:var(--coral);color:#fff;font:22px Jua,sans-serif;padding:14px 28px;border-radius:14px;box-shadow:0 8px 20px rgba(255,107,74,.35);min-height:52px}
+.keys{font-size:13px;color:var(--mute)}
+kbd{font:600 12px "Noto Sans KR";border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 6px;background:light-dark(#fff,#223)}
+.small{width:min(520px,100%)}
+.small .art svg{width:160px;height:96px}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:10px 0 0}.stats dt{color:var(--mute)}.stats dd{margin:0;font-weight:800}
+.help ul{padding-left:18px;margin:8px 0}
+@media (max-width:900px){#birds{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:1fr}}
+@media (max-width:700px){.mob{display:inline-block}body.showdisc .bl{display:block;top:262px;bottom:auto;left:12px;right:12px;max-height:46vh;overflow:auto;z-index:3}.zone{font-size:11px}.tl{width:auto;right:150px;padding:8px 10px}.readouts b{font-size:19px}#mini{width:120px;height:120px}
+  .tc{top:auto;bottom:12px;padding:6px 12px}.tc b{font-size:15px}.bl{display:none}.br{bottom:auto;top:150px;right:12px;padding:6px 10px}.btns button{padding:6px 8px;font-size:12px}
+  #toast{top:auto;bottom:220px}.mapwrap{flex-direction:column}}
+@media (max-width:600px){#birds{grid-template-columns:1fr 1fr;gap:8px}.bird p{display:none}.bird .art svg{height:56px}.bt{flex-wrap:wrap;gap:2px 6px}.bt b{font-size:19px}.bird{padding:10px}#credit{display:none}#state{bottom:190px;white-space:normal;text-align:center;width:80vw}#toast{bottom:250px}}
+</style>
+<style>
+#funline{position:fixed;top:188px;left:12px;max-width:250px;white-space:normal;display:flex;flex-direction:column;gap:2px;background:rgba(255,253,246,.92);border:1px solid var(--line);border-radius:12px;padding:5px 14px;font-size:13px;color:#4a3b2a;z-index:2;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+#album{position:fixed;inset:0;background:rgba(20,26,34,.55);display:flex;align-items:center;justify-content:center;z-index:9}#album[hidden]{display:none}
+#album .alb{background:#fffdf6;border-radius:18px;width:min(920px,94vw);max-height:86vh;overflow:auto;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#album header{display:flex;gap:12px;align-items:center;margin-bottom:10px}#album header b{font:24px Jua,sans-serif}#album header span{color:var(--mute);font-size:13px;flex:1}
+#albumGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}#albumGrid figure{margin:0;background:#fff;padding:8px 8px 10px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.15);transform:rotate(-.6deg)}#albumGrid figure:nth-child(2n){transform:rotate(.8deg)}
+#albumGrid img{width:100%;display:block;border-radius:3px}#albumGrid figcaption{font:15px Jua,sans-serif;text-align:center;margin-top:6px;color:#3a3a3a}#albumGrid .empty{color:var(--mute)}
+#funline span:not(:last-child){border-bottom:1px dashed #e7dfcf;padding-bottom:2px}
+#talk{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:min(560px,92vw);background:#fffdf6;border:2px solid #f0d9a8;border-radius:18px;padding:14px 18px 10px;z-index:8;box-shadow:0 12px 34px rgba(0,0,0,.2);cursor:pointer}#talk[hidden]{display:none}#talk b{font:20px Jua,sans-serif;color:#7a4b12}#talk p{margin:6px 0 4px;font-size:16px;line-height:1.55;color:#2a2a2a}#talk small{color:#9a8f80}
+#weatherfx{position:fixed;inset:0;pointer-events:none;z-index:1;transition:background 1.2s}#weatherfx.cloudy{background:rgba(120,130,145,.18)}#weatherfx.rainy{background:linear-gradient(180deg,rgba(70,82,98,.38),rgba(90,100,115,.22))}
+.mh{font:18px Jua,sans-serif;margin:8px 0 6px}#missionList{list-style:none;padding:0;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px 14px}#missionList li{font-size:14px;color:#6b6257}#missionList li.ok{color:#b7791f;font-weight:700}#missionList small{color:#9a8f80}
+#caption{position:fixed;left:50%;bottom:150px;transform:translate(-50%,8px);max-width:min(620px,88vw);background:rgba(18,26,36,.55);color:#fff;border-radius:14px;padding:8px 16px;font-size:14.5px;line-height:1.5;opacity:0;transition:opacity .8s,transform .8s;pointer-events:none;z-index:3;text-align:center;backdrop-filter:blur(4px)}#caption.show{opacity:1;transform:translate(-50%,0)}#caption b{font-weight:700;margin-right:8px;color:#ffe9b0}
+.bl{display:none}body.showdisc .bl{display:block}#touch .tb{right:186px;bottom:224px;font-size:14px}
+.townsw{display:flex;gap:6px;align-items:center;margin:2px 0 10px;font-size:14px;color:var(--mute)}.townsw button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 14px;min-height:36px;font-weight:700}.townsw button[aria-pressed="true"]{background:#1d2b3a;color:#fff;border-color:#1d2b3a}
+#towns{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#bfe3f7,#fdf3e1);z-index:20;padding:20px}
+#towns .card{max-width:860px;width:100%;background:#fffdf6;border-radius:22px;padding:26px;box-shadow:0 20px 60px rgba(30,40,60,.18)}#towns h1{font:36px Jua,sans-serif;margin:0 0 6px}#towns p{color:#5b6573;margin:0 0 18px}
+#towns .pick{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}#towns .pick button{text-align:left;border:2px solid #e7dfcf;background:#fff;border-radius:18px;padding:0;overflow:hidden;min-height:44px;cursor:pointer}#towns .pick button:hover,#towns .pick button:focus-visible{border-color:#ff6b4a}
+#towns .pick svg{display:block;width:100%;height:150px}#towns .pick div{padding:12px 16px}#towns .pick b{font:24px Jua,sans-serif;display:block}#towns .pick span{color:#5b6573;font-size:14px}
+#doorBtn{position:fixed;left:50%;bottom:214px;transform:translateX(-50%);z-index:30;font:600 16px "Pretendard",sans-serif;padding:11px 20px;border-radius:999px;border:0;background:#fff8e6;color:#3a2a12;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}#doorBtn:hover{background:#ffe9b8}
+@media (max-width:700px){#doorBtn{bottom:250px;font-size:15px}}
+@media (max-width:700px){#towns .pick{grid-template-columns:1fr}#funline{top:auto;bottom:66px;font-size:11px;max-width:94vw;overflow:hidden;text-overflow:ellipsis}}
+
+/* ---- 폰 화면 (가로 700px 이하): 메뉴는 접고, 조작은 조이스틱 하나 + 날기 버튼 ---- */
+#joy,#moreT,#menuBtn{display:none}#state:empty{display:none}#funline[hidden],#funline:empty{display:none!important}#compass:has(#tName:empty){display:none}
+@media (pointer:coarse){
+ html body #touch [data-t=l],html body #touch [data-t=r],html body #touch [data-t=u],html body #touch [data-t=d]{display:none}
+ #joy{display:block;position:fixed;left:22px;bottom:34px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.32);border:2px solid rgba(255,255,255,.75);box-shadow:0 4px 16px rgba(0,0,0,.18);touch-action:none;z-index:4}
+ #joy i{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 3px 10px rgba(0,0,0,.25);transition:transform .05s}#joy.on i{background:#ffd9c9}
+ html body #touch [data-t=f]{right:22px;bottom:44px;width:96px;height:96px}
+ #moreT{display:block;position:fixed;right:34px;bottom:156px;width:52px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.7);font:22px sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+ html body:not(.tadv) #touch .tk,html body:not(.tadv) #touch .tb,html body:not(.tadv) #touch .hb{display:none}
+ html body.tadv #touch .tk{right:130px;bottom:150px}html body.tadv #touch .tb{right:130px;bottom:76px}
+ html body.tadv #touch .hl{left:auto;right:200px;bottom:262px}html body.tadv #touch .hr{left:auto;right:128px;bottom:226px}html body.tadv #touch .hd{left:auto;right:200px;bottom:200px}
+}
+@media (max-width:700px), (pointer:coarse) and (max-height:520px){
+ html body .tl{top:8px;left:8px;right:auto;width:min(56vw,230px);padding:7px 10px;border-radius:14px}
+ html body .tl .bname{font-size:15px}html body .tl .meter{margin:3px 0}html body .readouts{gap:10px}html body .readouts small{font-size:10px}html body .readouts b{font-size:17px}html body .zone{font-size:10px;padding:1px 6px;margin-top:3px}
+ html body .tr{top:8px;right:8px;padding:4px}html body #mini{width:104px;height:104px}
+ html body .br{top:auto;bottom:auto;top:calc(8px + var(--tlh,136px));left:8px;right:auto;padding:5px 8px;display:flex;align-items:center;gap:8px;border-radius:12px}
+ html body .br .counts{font-size:12px;gap:8px;margin:0}html body .br .counts small{display:none!important}html body .br .counts span{white-space:nowrap}
+ .townsw{font-size:12px;gap:4px;flex-wrap:nowrap}.townsw button{padding:5px 9px;white-space:nowrap;font-size:13px}
+ #menuBtn{display:inline-block;border:0;background:#1d2b3a;color:#fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;min-height:32px}
+ html body .br .btns{display:none}
+ html body .br{backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;filter:none}
+ html body.menuOpen .br .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:fixed;left:8px;right:8px;bottom:8px;top:auto;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 -6px 30px rgba(0,0,0,.25);z-index:12}
+ html body.menuOpen .br .btns button{writing-mode:horizontal-tb;white-space:normal;font-size:13px;padding:10px 6px;min-height:46px;width:auto}
+ html body.menuOpen #touch{visibility:hidden}
+ html body #toast{top:calc(70px + var(--tlh,136px));bottom:auto;font-size:14px;padding:8px 14px;max-width:92vw}
+ html body #state{top:auto;bottom:182px;font-size:11px;opacity:.85;width:auto;max-width:60vw;left:50%;transform:translateX(-50%)}
+ html body #caption{bottom:186px;font-size:13px}
+ html body .tc{bottom:auto;top:124px;right:8px;left:auto;right:8px;transform:none;max-width:44vw;padding:4px 10px}html body .tc b{font-size:13px}html body .tc svg{width:26px;height:26px}
+ html body #funline{top:auto;bottom:182px;left:8px;max-width:60vw}
+ html body #doorBtn{bottom:190px}
+ html body #talk{bottom:180px}
+}
+
+/* ---- 폰 가로 화면: 위쪽 띠 하나에 상태·메뉴, 아래 양쪽에 조이스틱과 날기 ---- */
+@media (pointer:coarse) and (max-height:520px){
+ html body .tl{width:210px;padding:5px 9px}html body .tl .readouts small{display:none}html body .tl .readouts b{font-size:15px}html body .tl .zone{display:none}html body .tl .meter{margin:2px 0}
+ html body #mini{width:84px;height:84px}
+ html body .br{top:8px;left:230px}
+ html body #toast{top:52px;max-width:50vw}
+ html body .tc{top:8px;right:108px;max-width:30vw}
+ html body #joy{left:18px;bottom:18px;width:116px;height:116px}html body #joy i{left:33px;top:33px}
+ html body #touch [data-t=f]{right:20px;bottom:22px;width:84px;height:84px}
+ html body #moreT{right:32px;bottom:116px}
+ html body.tadv #touch .tk{right:116px;bottom:96px}html body.tadv #touch .tb{right:116px;bottom:24px}html body.tadv #touch .hl{right:190px;bottom:130px}html body.tadv #touch .hr{right:118px;bottom:168px}html body.tadv #touch .hd{right:190px;bottom:66px}
+ html body #state{bottom:8px;max-width:44vw}html body #caption{bottom:46px;max-width:52vw}html body #funline{bottom:8px;left:150px;max-width:34vw}
+ html body #errand{top:auto;bottom:146px;left:8px;max-width:34vw}html body #errBtn{bottom:120px}html body #doorBtn{bottom:120px}html body #talk{bottom:16px;max-height:60vh;overflow:auto}
+ html body #credit{display:none}html body #touch [data-t=f]{font-size:15px;white-space:nowrap}
+ html body.menuOpen .br .btns{grid-template-columns:repeat(5,1fr);left:8px;right:8px;bottom:8px}
+ html body.menuOpen .br .btns button{min-height:38px;padding:6px 4px;font-size:12px}
+}
+/* 폰을 세로로 들고 놀면 돌려 달라고 안내해요 (시작 화면은 세로로도 볼 수 있어요) */
+#rotate{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+ #hud:not([hidden]) #rotate{display:flex;position:fixed;inset:0;z-index:60;background:rgba(18,30,44,.92);color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px;font:600 18px Pretendard,sans-serif}
+ #rotate .ph{width:64px;height:104px;border:5px solid #fff;border-radius:14px;animation:rot 2.2s ease-in-out infinite}
+ @keyframes rot{0%,20%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+}
+
+/* ==== UI 다듬기: 유리 같은 종이 판, 둥근 아이콘 독, 위치 칩 ==== */
+:root{--g:rgba(255,252,247,.84);--gi:#1f2d3b;--gm:#6b7684;--acc:#ff7a59;--sh:0 8px 28px rgba(18,38,60,.16),0 1px 2px rgba(18,38,60,.08)}
+html body .panel{background:var(--g);border:1px solid rgba(255,255,255,.7);border-radius:20px;box-shadow:var(--sh);backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2);color:var(--gi)}
+html body .tl{width:226px;padding:12px 14px}
+html body .tl .bname{display:flex;align-items:center;gap:8px}html body .tl .bname b{font:19px Jua,sans-serif;letter-spacing:.2px}
+html body .tl .meter{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:8px 0 6px;font-size:12px;color:var(--gm)}
+html body .tl .bar{height:8px;border-radius:99px;background:rgba(31,45,59,.1);overflow:hidden}html body .tl .bar i{border-radius:99px;background:linear-gradient(90deg,#4cc38a,#8ad66a)}
+html body .readouts{display:flex;gap:18px}html body .readouts small{display:block;font-size:11px;color:var(--gm)}html body .readouts b{font:24px Jua,sans-serif;color:var(--gi)}
+html body .zone{margin-top:8px;border-radius:99px;font-size:11.5px;padding:3px 10px}
+html body .tr{padding:6px;border-radius:22px}html body #mini{border-radius:16px}
+/* 위치 칩 */
+#where{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 560px));padding:8px 16px 8px 12px;border-radius:99px;background:var(--g);box-shadow:var(--sh);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--gi);font:500 13px Pretendard,sans-serif;white-space:nowrap;pointer-events:none}
+#where:empty{display:none}
+html body.menuOpen .br .btns button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:rgba(31,45,59,.05);border-radius:14px;color:var(--gi)}
+html body.menuOpen .br{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important}
+@media (max-width:700px),(pointer:coarse){#where{top:calc(48px + var(--tlh,136px));left:8px;transform:none;max-width:62vw;padding:5px 11px 5px 8px;font-size:11.5px}#where b{font-size:12.5px}#where em{display:none}html body #toast{top:calc(92px + var(--tlh,136px))!important}}
+@media (pointer:coarse) and (max-height:520px){#where{top:50px;left:230px;max-width:40vw}html body #toast{top:90px!important}}
+#where svg{width:16px;height:16px;flex:none;fill:var(--acc)}#where b{font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}#where span{color:var(--gm);overflow:hidden;text-overflow:ellipsis}#where em{font-style:normal;font-size:11.5px;color:#2f6f9f;background:rgba(47,111,159,.1);border-radius:99px;padding:2px 8px;flex:none}
+html body #toast{background:rgba(24,40,58,.9);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+/* 아래 독 */
+@media (min-width:701px) and (pointer:fine){
+ html body #toast{top:62px;font-size:14px;padding:9px 16px;max-width:min(560px,90vw)}
+ html body .tc{top:auto;bottom:auto;top:236px;left:auto;right:12px;transform:none;padding:7px 12px;gap:8px;border-radius:16px}html body .tc svg{width:26px;height:26px}html body .tc small{font-size:10.5px;color:var(--gm);display:block}html body .tc b{font-size:13px}
+ html body .br{left:50%;right:auto;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:24px;max-width:calc(100vw - 24px)}
+ html body .br .counts{flex-direction:column;gap:2px;margin:0 4px 0 6px;font-size:11.5px;color:var(--gm);min-width:74px}html body .br .counts b{font-size:19px;vertical-align:-1px}html body .br .counts small{display:none!important}
+ html body .br .btns{gap:4px;flex-wrap:nowrap}html body .br .btns button.mob{display:none}
+ html body .br .btns button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:74px;min-height:56px;padding:6px 4px;border:0;border-radius:16px;background:transparent;color:var(--gi);font:600 11px/1.15 Pretendard,sans-serif;white-space:normal;text-align:center;word-break:keep-all;overflow:hidden;max-height:62px;transition:background .15s,transform .15s}
+ html body .br .btns button:hover{background:rgba(31,45,59,.07);transform:translateY(-1px)}html body .br .btns button[aria-pressed=true]{background:rgba(255,122,89,.14);color:#c4492b}
+ html body .br .btns button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+ html body .bl{bottom:96px}
+}
+
+/* > 버튼으로 접는 아래 메뉴 (PC) */
+#dockBtn{display:none}
+@media (min-width:701px) and (pointer:fine){
+ #dockBtn{display:flex;order:-1;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border:0;border-radius:99px;background:rgba(31,45,59,.07);color:var(--gi);cursor:pointer;transition:background .15s}
+ #dockBtn:hover{background:rgba(255,122,89,.16);color:#c4492b}#dockBtn svg{width:22px;height:22px;transition:transform .25s}
+ body.dockOpen #dockBtn svg{transform:rotate(180deg)}
+ html body .br{left:14px;transform:none;padding:6px}
+ html body:not(.dockOpen) .br .counts,html body:not(.dockOpen) .br .btns{display:none}
+ html body:not(.dockOpen) .br{border-radius:99px;gap:0}
+ html body .bl{display:none}
+ body.dockOpen #state{transform:translateY(-74px)}
+}
+/* 둘러보기 패드: 앉아 있거나 정지비행할 때만 나와요 */
+#lookPad{display:none}
+body.still #hud:not([hidden]) ~ #lookPad,body.still #lookPad{display:grid}
+#lookPad{position:fixed;right:18px;bottom:22px;z-index:7;grid-template-columns:38px 38px 38px;grid-template-rows:auto 38px 38px 38px;gap:3px;padding:8px;border-radius:22px;background:var(--g);box-shadow:var(--sh);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);animation:lpIn .25s ease}
+@keyframes lpIn{from{opacity:0;transform:translateY(8px)}}
+#lookPad small{grid-column:1/4;text-align:center;font:700 11px Pretendard,sans-serif;color:var(--gm);margin-bottom:2px}
+#lookPad button{border:0;border-radius:12px;background:rgba(31,45,59,.07);color:var(--gi);cursor:pointer;touch-action:none;position:relative}
+#lookPad button.on,#lookPad button:hover{background:rgba(255,122,89,.18);color:#c4492b}
+#lookPad button::before{content:'';position:absolute;inset:0;margin:auto;width:0;height:0;border:7px solid transparent}
+#lookPad .u{grid-column:2;grid-row:2}#lookPad .u::before{border-bottom:10px solid currentColor;border-top:0;margin-top:13px}
+#lookPad .l{grid-column:1;grid-row:3}#lookPad .l::before{border-right:10px solid currentColor;border-left:0;margin-left:13px}
+#lookPad .c{grid-column:2;grid-row:3}#lookPad .c::before{width:10px;height:10px;border:0;border-radius:99px;background:currentColor}
+#lookPad .r{grid-column:3;grid-row:3}#lookPad .r::before{border-left:10px solid currentColor;border-right:0;margin-left:15px}
+#lookPad .d{grid-column:2;grid-row:4}#lookPad .d::before{border-top:10px solid currentColor;border-bottom:0;margin-top:15px}
+@media (pointer:coarse){#lookPad{right:122px;bottom:10px;grid-template-columns:40px 40px 40px;grid-template-rows:auto 40px 40px 40px;padding:6px}}
+@media (pointer:coarse) and (max-height:520px){#lookPad{bottom:6px;right:118px;grid-template-rows:auto 34px 34px 34px;grid-template-columns:36px 36px 36px;padding:5px;gap:2px}#lookPad small{font-size:10px}}
+/* 유동인구 칩 */
+#where i.crowd{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:11.5px;border-radius:99px;padding:2px 8px;flex:none;font-weight:700}
+#where i.crowd svg{width:14px;height:14px;fill:currentColor}
+#where i.c0{background:rgba(76,195,138,.14);color:#2f8a5e}#where i.c1{background:rgba(242,193,78,.2);color:#9a6f0e}#where i.c2{background:rgba(255,122,89,.16);color:#c4492b}#where i.c3{background:rgba(214,64,69,.16);color:#b02a30}
+@media (max-width:700px),(pointer:coarse){#where i.crowd{font-size:10.5px;padding:1px 6px}}
+
+
+/* 창문 너머 이야기: 지켜보는 중 표시 */
+#peekRing{display:none;position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:99px;pointer-events:none;z-index:6;--p:0;box-shadow:0 0 0 3px rgba(255,255,255,.55),0 2px 10px rgba(0,0,0,.25)}
+#peekRing::before{content:'';position:absolute;inset:0;border-radius:99px;background:conic-gradient(#ffb347 calc(var(--p)*360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 19px,#000 20px);mask:radial-gradient(circle,transparent 19px,#000 20px)}
+#peekRing::after{content:'👀';position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+html body .br .btns button::before{content:'';display:block;width:21px;height:21px;flex:none;background:currentColor;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+html body .br .btns button:not([id])::before{display:none}
+#timeBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z'/></svg>")}#camBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z'/></svg>")}#illuBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2zM6.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2zM6.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z'/></svg>")}#zoomBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z'/></svg>")}#photoBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/></svg>")}#wxBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6.5 19A4.5 4.5 0 0 1 6 10a6 6 0 0 1 11.6-1.5A5 5 0 0 1 18 19z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6.5 19A4.5 4.5 0 0 1 6 10a6 6 0 0 1 11.6-1.5A5 5 0 0 1 18 19z'/></svg>")}#albumBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 6h13v13H3zm5-4h13v13h-2V4H8z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 6h13v13H3zm5-4h13v13h-2V4H8z'/></svg>")}#soundBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/></svg>")}#helpBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2zm2.1-7.8-.9.9C13.5 12.8 13 13.5 13 15h-2v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3A2 2 0 1 0 10 9H8a4 4 0 1 1 7.1 2.2z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2zm2.1-7.8-.9.9C13.5 12.8 13 13.5 13 15h-2v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3A2 2 0 1 0 10 9H8a4 4 0 1 1 7.1 2.2z'/></svg>")}#discBtn::before{-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zm16 0h-4a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h5z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zm16 0h-4a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h5z'/></svg>")}
+#lp{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(180deg,#bfe3f7,#fdf3e1);font-family:Pretendard,sans-serif;padding:24px;text-align:center}#lp b{font:28px Jua,sans-serif;color:#1d2b3a}#lp div{width:min(420px,80vw);height:14px;border-radius:999px;background:#fff;box-shadow:inset 0 1px 3px rgba(0,0,0,.15);overflow:hidden}#lp i{display:block;height:100%;width:0;background:#ff8a65;transition:width .2s}#lp small{color:#5b6573}</style>
+</head>
+<body>
+<div id="towns"><div class="card"><h1>새가 되어, 우리 동네 여행</h1><p>어느 동네의 새가 될까요? 실제 지도 데이터로 만든 동네 중 하나를 골라요. 게임 시작 화면에서 언제든 바꿀 수 있어요.</p>
+<div class="pick"><button data-town="samsong"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#cfe9f8"/><path d="M0 95 Q90 40 180 80 T400 70 V150 H0Z" fill="#9db8a6"/><rect x="30" y="40" width="30" height="80" fill="#e8e2d6" stroke="#b9b2a4"/><rect x="70" y="52" width="30" height="68" fill="#e8e2d6" stroke="#b9b2a4"/><rect x="110" y="64" width="30" height="56" fill="#e8e2d6" stroke="#b9b2a4"/><rect x="250" y="40" width="30" height="80" fill="#e8e2d6" stroke="#b9b2a4"/><rect x="290" y="52" width="30" height="68" fill="#e8e2d6" stroke="#b9b2a4"/><rect x="330" y="64" width="30" height="56" fill="#e8e2d6" stroke="#b9b2a4"/><rect x="160" y="78" width="70" height="40" rx="4" fill="#d7262f"/><path d="M0 128 Q200 116 400 130" stroke="#7fb9cf" stroke-width="8" fill="none"/><rect y="118" width="400" height="32" fill="#a8cf8c"/></svg><div><b>고양 삼송</b><span>삼송역 · 스타필드 고양 · 창릉천. 아파트 옥상과 물가의 잉어·왜가리</span></div></button>
+<button data-town="tallaght"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#dbe7ef"/><path d="M0 90 Q120 50 230 78 T400 66 V150 H0Z" fill="#8fa892"/><rect x="20" y="92" width="46" height="26" fill="#ece6d8"/><path d="M17 92 L43 74 L69 92Z" fill="#5d6066"/><rect x="50" y="72" width="6" height="12" fill="#a0583f"/><rect x="80" y="92" width="46" height="26" fill="#ece6d8"/><path d="M77 92 L103 74 L129 92Z" fill="#5d6066"/><rect x="110" y="72" width="6" height="12" fill="#a0583f"/><rect x="140" y="92" width="46" height="26" fill="#ece6d8"/><path d="M137 92 L163 74 L189 92Z" fill="#5d6066"/><rect x="170" y="72" width="6" height="12" fill="#a0583f"/><rect x="200" y="92" width="46" height="26" fill="#ece6d8"/><path d="M197 92 L223 74 L249 92Z" fill="#5d6066"/><rect x="230" y="72" width="6" height="12" fill="#a0583f"/><rect x="260" y="92" width="46" height="26" fill="#ece6d8"/><path d="M257 92 L283 74 L309 92Z" fill="#5d6066"/><rect x="290" y="72" width="6" height="12" fill="#a0583f"/><rect x="320" y="92" width="46" height="26" fill="#ece6d8"/><path d="M317 92 L343 74 L369 92Z" fill="#5d6066"/><rect x="350" y="72" width="6" height="12" fill="#a0583f"/><rect y="118" width="400" height="32" fill="#a7c98b"/></svg><div><b>더블린 탈라트</b><span>더 스퀘어 · 숀 월시 공원 연못 · Luas. 세모 지붕과 굴뚝, 뒷마당의 새 모이통</span></div></button>
+<button data-town="dublin"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#d6e4ee"/><rect x="20" y="92" width="40" height="26" fill="#9a5640"/><rect x="70" y="97" width="40" height="22" fill="#cfc7b6"/><rect x="120" y="102" width="40" height="18" fill="#8c4b37"/><rect x="170" y="92" width="40" height="26" fill="#9a5640"/><rect x="230" y="97" width="40" height="22" fill="#cfc7b6"/><rect x="280" y="102" width="40" height="18" fill="#8c4b37"/><rect x="330" y="92" width="40" height="26" fill="#9a5640"/><rect y="118" width="400" height="32" fill="#9fb7c4"/></svg><div><b>더블린 시내</b><span>템플 바 · 리피 강 · 트리니티 칼리지 · 스파이어. 붉은 벽돌 거리와 강가의 갈매기</span></div></button>
+<button data-town="prague"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#dce8f2"/><rect x="20" y="92" width="40" height="26" fill="#ecd9a8"/><path d="M17 92 L40 78 L63 92Z" fill="#b4533a"/><rect x="70" y="97" width="40" height="22" fill="#f1e6cf"/><path d="M67 97 L90 83 L113 97Z" fill="#b4533a"/><rect x="120" y="102" width="40" height="18" fill="#e9c9a6"/><path d="M117 102 L140 88 L163 102Z" fill="#b4533a"/><rect x="170" y="92" width="40" height="26" fill="#ecd9a8"/><path d="M167 92 L190 78 L213 92Z" fill="#b4533a"/><rect x="230" y="97" width="40" height="22" fill="#f1e6cf"/><path d="M227 97 L250 83 L273 97Z" fill="#b4533a"/><rect x="280" y="102" width="40" height="18" fill="#e9c9a6"/><path d="M277 102 L300 88 L323 102Z" fill="#b4533a"/><rect x="330" y="92" width="40" height="26" fill="#ecd9a8"/><path d="M327 92 L350 78 L373 92Z" fill="#b4533a"/><rect y="118" width="400" height="32" fill="#9fb6c8"/></svg><div><b>프라하</b><span>하벨 시장 · 구시가 광장 · 카를교 · 프라하 성. 붉은 기와지붕과 빨간 트램</span></div></button>
+<button data-town="gwangalli"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#d6ebf7"/><rect x="20" y="92" width="40" height="26" fill="#e6e2da"/><rect x="70" y="97" width="40" height="22" fill="#d9d2c4"/><rect x="120" y="102" width="40" height="18" fill="#c9c3b6"/><rect x="170" y="92" width="40" height="26" fill="#e6e2da"/><rect x="230" y="97" width="40" height="22" fill="#d9d2c4"/><rect x="280" y="102" width="40" height="18" fill="#c9c3b6"/><rect x="330" y="92" width="40" height="26" fill="#e6e2da"/><rect y="118" width="400" height="32" fill="#9fb6c8"/></svg><div><b>부산 광안리</b><span>광안리 해변 · 광안대교 · 금련산역</span></div></button>
+<button data-town="gaeum"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#d6ebf7"/><rect x="20" y="92" width="40" height="26" fill="#e6e2da"/><rect x="70" y="97" width="40" height="22" fill="#d9d2c4"/><rect x="120" y="102" width="40" height="18" fill="#c9c3b6"/><rect x="170" y="92" width="40" height="26" fill="#e6e2da"/><rect x="230" y="97" width="40" height="22" fill="#d9d2c4"/><rect x="280" y="102" width="40" height="18" fill="#c9c3b6"/><rect x="330" y="92" width="40" height="26" fill="#e6e2da"/><rect y="118" width="400" height="32" fill="#9fb6c8"/></svg><div><b>창원 가음정동</b><span>장미공원 · 창원기업사랑공원 · 경상남도청 잔디공원</span></div></button>
+<button data-town="samsong2"><svg viewBox="0 0 400 150" aria-hidden="true"><rect width="400" height="150" fill="#d6ebf7"/><rect x="20" y="92" width="40" height="26" fill="#e6e2da"/><rect x="70" y="97" width="40" height="22" fill="#d9d2c4"/><rect x="120" y="102" width="40" height="18" fill="#c9c3b6"/><rect x="170" y="92" width="40" height="26" fill="#e6e2da"/><rect x="230" y="97" width="40" height="22" fill="#d9d2c4"/><rect x="280" y="102" width="40" height="18" fill="#c9c3b6"/><rect x="330" y="92" width="40" height="26" fill="#e6e2da"/><rect y="118" width="400" height="32" fill="#9fb6c8"/></svg><div><b>고양 삼송동 (자동 생성)</b><span>삼송역 · 창릉천 덕수교 · 한우물어린이공원</span></div></button></div></div></div>
+<template id="tpl-samsong">
+<canvas id="c" aria-label="삼송동 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">참새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이는 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="true">고양 삼송</button><button data-town="tallaght" aria-pressed="false">더블린 탈라트</button><button data-town="dublin" aria-pressed="false">더블린 시내</button><button data-town="prague" aria-pressed="false">프라하</button><button data-town="gwangalli" aria-pressed="false">부산 광안리</button><button data-town="gaeum" aria-pressed="false">창원 가음정동</button><button data-town="samsong2" aria-pressed="false">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 우리 동네</h1>
+    <p class="lede">실제 삼송·동산동 건물 2,400여 채 위를 새가 되어 날고 걸어요. 우리 동네 안에서는 마음껏, 동네를 벗어나면 먹이와 코인을 챙기며 평소에 못 보던 옥상과 다리 밑, 물가를 찾아다녀요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차와 사람이 오가는 살아있는 동네. 동네 밖 하늘엔 매가, 땅에는 길고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">지도에서 우리 집 건물을 눌러요. 그 건물 옥상에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 옥상에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 옥상, 땅, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(가장 높은 옥상, 다리 밑, 정자 지붕…)와 생물·풍경(잉어, 오리, 왜가리, 비둘기 떼, 감나무, 옥상 장독대…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 감·산수유 열매, 나비, 잠자리에 다가가면 먹어요. 지렁이는 땅의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓. 창릉천 위를 낮게 날면 바람길을 타요.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 창릉천 위를 낮게 날면 잉어, 붕어, 피라미 떼가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 박쥐, 밤엔 너구리가 물가에 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">우리 동네 건물을 세우는 중…</div>
+</template>
+<template id="tpl-tallaght">
+<canvas id="c" aria-label="더블린 탈라트 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">유럽울새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이·지붕 모양은 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="false">고양 삼송</button><button data-town="tallaght" aria-pressed="true">더블린 탈라트</button><button data-town="dublin" aria-pressed="false">더블린 시내</button><button data-town="prague" aria-pressed="false">프라하</button><button data-town="gwangalli" aria-pressed="false">부산 광안리</button><button data-town="gaeum" aria-pressed="false">창원 가음정동</button><button data-town="samsong2" aria-pressed="false">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 더블린 탈라트</h1>
+    <p class="lede">아일랜드 더블린 남서쪽 탈라트(Tallaght). 더 스퀘어 쇼핑센터 지붕에서 출발해 실제 건물 2만 6천여 채 위를 날아요. 옆 동네 클론달킨·파이어하우스·올드 바운 쪽까지 이어져요. 세모 지붕과 굴뚝이 줄지은 주택가, 뒷마당, 숀 월시 공원 연못, Luas 종점까지 사람은 못 보는 탈라트를 구경해요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차(좌측통행)와 사람, Luas 트램이 오가는 동네. 동네 밖 하늘엔 새매가, 땅에는 고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">기본은 더 스퀘어 쇼핑센터 지붕이에요. 지도에서 다른 건물을 누르면 그 지붕에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 지붕에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 세모 지붕 경사, 굴뚝, 마당, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(굴뚝 꼭대기, Luas 정류장 지붕, 경기장 지붕, 올드 바운 폭포…)와 생물·풍경(혹고니, 왜가리, 굴뚝 속 갈까마귀 둥지, 지붕 위 갈매기, 뒷마당 새 모이통, 트램펄린…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 마가목·블랙베리 열매, 나비, 실잠자리에 다가가면 먹어요. 지렁이는 잔디밭의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 숀 월시 공원 연못과 개울 위를 낮게 날면 큰가시고기 떼와 뱀장어가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 찌르레기 군무와 박쥐, 밤엔 도시 여우와 고슴도치가 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">탈라트 건물과 굴뚝을 세우는 중…</div>
+</template>
+<template id="tpl-dublin">
+<canvas id="c" aria-label="더블린 시내 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">유럽울새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이·지붕 모양은 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="false">고양 삼송</button><button data-town="tallaght" aria-pressed="false">더블린 탈라트</button><button data-town="dublin" aria-pressed="true">더블린 시내</button><button data-town="prague" aria-pressed="false">프라하</button><button data-town="gwangalli" aria-pressed="false">부산 광안리</button><button data-town="gaeum" aria-pressed="false">창원 가음정동</button><button data-town="samsong2" aria-pressed="false">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 더블린 시내</h1>
+    <p class="lede">아일랜드 더블린 한복판. 템플 바의 오래된 식당 지붕에서 출발해 리피 강, 하페니 다리, 트리니티 칼리지, 120m 높이의 스파이어, 세인트 스티븐스 그린까지 실제 건물 1만 8천여 채 위를 날아요. 붉은 벽돌 조지안 건물과 강가의 갈매기, Luas 트램과 2층 버스를 내려다봐요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차(좌측통행)와 사람, Luas 트램이 오가는 동네. 동네 밖 하늘엔 새매가, 땅에는 고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">기본은 템플 바의 Old Mill 식당 건물 지붕이에요. 지도에서 다른 건물을 누르면 그 지붕에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 지붕에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 세모 지붕 경사, 굴뚝, 마당, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(굴뚝 꼭대기, Luas 정류장 지붕, 경기장 지붕, 올드 바운 폭포…)와 생물·풍경(혹고니, 왜가리, 굴뚝 속 갈까마귀 둥지, 지붕 위 갈매기, 뒷마당 새 모이통, 트램펄린…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 마가목·블랙베리 열매, 나비, 실잠자리에 다가가면 먹어요. 지렁이는 잔디밭의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 리피 강과 공원 연못 위를 낮게 날면 큰가시고기 떼와 뱀장어가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 찌르레기 군무와 박쥐, 밤엔 도시 여우와 고슴도치가 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">더블린 시내 건물을 세우는 중…</div>
+</template>
+<template id="tpl-prague">
+<canvas id="c" aria-label="프라하 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">유럽울새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이·지붕 모양은 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="false">고양 삼송</button><button data-town="tallaght" aria-pressed="false">더블린 탈라트</button><button data-town="dublin" aria-pressed="false">더블린 시내</button><button data-town="prague" aria-pressed="true">프라하</button><button data-town="gwangalli" aria-pressed="false">부산 광안리</button><button data-town="gaeum" aria-pressed="false">창원 가음정동</button><button data-town="samsong2" aria-pressed="false">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 프라하</h1>
+    <p class="lede">체코 프라하 구시가. 하벨 시장 옆 지붕에서 출발해 구시가 광장의 천문시계와 틴 성모 교회, 블타바 강의 카를교를 건너 말라 스트라나 언덕 위 프라하 성과 성 비투스 대성당까지 붉은 기와지붕 6천여 채 위를 날아요. 빨강·크림색 트램이 좁은 골목을 덜컹덜컹 달려요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차와 사람, 프라하 트램이 오가는 동네. 동네 밖 하늘엔 새매가, 땅에는 고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">기본은 하벨 시장 옆 건물 지붕이에요. 지도에서 다른 건물을 누르면 그 지붕에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 지붕에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 세모 지붕 경사, 굴뚝, 마당, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(굴뚝 꼭대기, Luas 정류장 지붕, 경기장 지붕, 올드 바운 폭포…)와 생물·풍경(혹고니, 왜가리, 굴뚝 속 갈까마귀 둥지, 지붕 위 갈매기, 뒷마당 새 모이통, 트램펄린…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 마가목·블랙베리 열매, 나비, 실잠자리에 다가가면 먹어요. 지렁이는 잔디밭의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 블타바 강 위를 낮게 날면 큰가시고기 떼와 뱀장어가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 찌르레기 군무와 박쥐, 밤엔 도시 여우와 고슴도치가 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">프라하 기와지붕을 얹는 중…</div>
+</template>
+<template id="tpl-gwangalli">
+<canvas id="c" aria-label="광안리 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">참새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이는 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="false">고양 삼송</button><button data-town="tallaght" aria-pressed="false">더블린 탈라트</button><button data-town="dublin" aria-pressed="false">더블린 시내</button><button data-town="prague" aria-pressed="false">프라하</button><button data-town="gwangalli" aria-pressed="true">부산 광안리</button><button data-town="gaeum" aria-pressed="false">창원 가음정동</button><button data-town="samsong2" aria-pressed="false">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 우리 동네</h1>
+    <p class="lede">부산 광안리. 실제 지도 데이터로 세운 건물 6,523채 위를 새가 되어 날고 걸어요. 광안리 해변, 광안대교, 금련산역, 광안역 같은 동네 명소를 새의 눈으로 찾아가 보세요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차와 사람이 오가는 살아있는 동네. 동네 밖 하늘엔 매가, 땅에는 길고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">지도에서 우리 집 건물을 눌러요. 그 건물 옥상에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 옥상에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 옥상, 땅, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(가장 높은 옥상, 다리 밑, 정자 지붕…)와 생물·풍경(잉어, 오리, 왜가리, 비둘기 떼, 감나무, 옥상 장독대…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 감·산수유 열매, 나비, 잠자리에 다가가면 먹어요. 지렁이는 땅의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓. 수영강 위를 낮게 날면 바람길을 타요.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 수영강 위를 낮게 날면 잉어, 붕어, 피라미 떼가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 박쥐, 밤엔 너구리가 물가에 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">우리 동네 건물을 세우는 중…</div>
+</template>
+<template id="tpl-gaeum">
+<canvas id="c" aria-label="가음정동 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">참새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이는 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="false">고양 삼송</button><button data-town="tallaght" aria-pressed="false">더블린 탈라트</button><button data-town="dublin" aria-pressed="false">더블린 시내</button><button data-town="prague" aria-pressed="false">프라하</button><button data-town="gwangalli" aria-pressed="false">부산 광안리</button><button data-town="gaeum" aria-pressed="true">창원 가음정동</button><button data-town="samsong2" aria-pressed="false">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 우리 동네</h1>
+    <p class="lede">창원 가음정동. 실제 지도 데이터로 세운 건물 2,408채 위를 새가 되어 날고 걸어요. 장미공원, 창원기업사랑공원, 경상남도청 잔디공원, 상남공원 같은 동네 명소를 새의 눈으로 찾아가 보세요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차와 사람이 오가는 살아있는 동네. 동네 밖 하늘엔 매가, 땅에는 길고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">지도에서 우리 집 건물을 눌러요. 그 건물 옥상에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 옥상에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 옥상, 땅, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(가장 높은 옥상, 다리 밑, 정자 지붕…)와 생물·풍경(잉어, 오리, 왜가리, 비둘기 떼, 감나무, 옥상 장독대…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 감·산수유 열매, 나비, 잠자리에 다가가면 먹어요. 지렁이는 땅의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓. 가음정동 개울 위를 낮게 날면 바람길을 타요.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 가음정동 개울 위를 낮게 날면 잉어, 붕어, 피라미 떼가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 박쥐, 밤엔 너구리가 물가에 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">우리 동네 건물을 세우는 중…</div>
+</template>
+<template id="tpl-samsong2">
+<canvas id="c" aria-label="삼송 하늘을 나는 3D 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="bname"><span id="bIcon"></span><b id="bName">참새</b><span id="modeTag"></span></div>
+    <div class="meter"><span>체력</span><div class="bar"><i id="stBar"></i></div><em id="stNum"></em></div>
+    <div class="readouts"><div><small>고도</small><b id="alt">0</b> m</div><div><small>속도</small><b id="spd">0</b> km/h</div></div>
+    <div id="zone" class="zone in"></div>
+  </div>
+  <div class="panel tc" id="compass">
+    <svg id="arrow" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2d7fd3"/><path d="M20 6 L29 28 L20 23 L11 28 Z" fill="#fff"/></svg>
+    <div><small id="tKind">다음 발견</small><b id="tName"></b><span id="tDist"></span></div>
+  </div>
+  <div class="panel tr"><canvas id="mini" width="380" height="380" aria-label="미니맵"></canvas></div>
+  <div class="panel bl"><div class="tabs"><button id="tabPlace" aria-pressed="true">장소</button><button id="tabLife" aria-pressed="false">생물·풍경</button></div><ul id="disc"></ul></div>
+  <div class="panel br">
+    <div class="counts"><span>코인 <b id="coins">0</b><small id="coinNext"></small></span><span>지렁이 <b id="worms">0</b></span></div>
+    <button id="dockBtn" type="button" aria-label="메뉴 펼치기" aria-expanded="false" onclick="const o=document.body.classList.toggle('dockOpen');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'메뉴 접기':'메뉴 펼치기')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="menuBtn" type="button" aria-label="메뉴 열기" onclick="document.body.classList.toggle('menuOpen')">☰ 메뉴</button><div class="btns" onclick="if(event.target.closest('button')&&(innerWidth<=700||matchMedia('(pointer:coarse)').matches))setTimeout(()=>document.body.classList.remove('menuOpen'),150)"><button id="timeBtn">시간대: 낮</button><button id="camBtn">시점: 뒤에서</button><button id="zoomBtn" aria-pressed="false">관찰(망원)</button><button id="photoBtn" title="P">사진 📷</button><button id="wxBtn" title="실제 날씨">날씨 불러오는 중…</button><button id="albumBtn" title="B">사진첩</button><button id="soundBtn">소리 켜짐</button><button id="helpBtn">조작법</button><button id="discBtn">발견 도감</button></div>
+  </div>
+  <div id="state"></div>
+  <div id="where" aria-live="off"></div><div id="toast" role="status" aria-live="polite"></div>
+  <div id="lookPad" role="group" aria-label="고개 돌려 둘러보기"><small>둘러보기</small><button data-t="hu" type="button" aria-label="위 보기" class="u"></button><button data-t="hl" type="button" aria-label="왼쪽 보기" class="l"></button><button type="button" class="c" aria-label="정면 보기" onclick="window.__lookReset&&__lookReset()"></button><button data-t="hr" type="button" aria-label="오른쪽 보기" class="r"></button><button data-t="hd" type="button" aria-label="아래 보기" class="d"></button></div><div id="peekRing"></div><div id="touch"><div id="joy" aria-label="움직이기 (끌어서)"><i></i></div><button id="moreT" type="button" aria-label="다른 조작 보기" onclick="document.body.classList.toggle('tadv')">⋯</button>
+    <button data-t="l" aria-label="왼쪽으로">◀</button><button data-t="r" aria-label="오른쪽으로">▶</button>
+    <button data-t="u" aria-label="위로">▲</button><button data-t="d" aria-label="아래로">▼</button>
+    <button data-t="f">날기·뛰기</button><button data-t="k" class="tk">급강하</button><button data-t="b" class="tb">천천히</button><button data-t="hl" class="hb hl" aria-label="고개 왼쪽">↶고개</button><button data-t="hr" class="hb hr" aria-label="고개 오른쪽">고개↷</button><button data-t="hd" class="hb hd" aria-label="아래 보기">아래보기</button>
+  </div>
+  <div id="speedfx"></div>
+  <div id="credit">지도 데이터 © OpenStreetMap contributors (ODbL) · Overture Maps Foundation · 층수 정보가 없는 건물 높이는 추정</div>
+  <div id="flash"></div><button id="doorBtn" hidden></button><div id="caption" aria-live="polite"><b></b><span></span></div><div id="funline" aria-live="polite" hidden></div><div id="album" hidden role="dialog" aria-label="사진첩"><div class="alb"><header><b>새의 눈 사진첩</b><span id="albumCount"></span><button class="ghost" id="albumClose">닫기</button></header><h3 class="mh">사진 미션</h3><ul id="missionList"></ul><h3 class="mh">찍은 사진</h3><div id="albumGrid"></div></div></div><div id="weatherfx"></div><div id="talk" hidden role="status"><b></b><p></p><small>눌러서 닫기</small></div><div id="rotate" role="alert"><div class="ph"></div><div>폰을 가로로 돌려 주세요</div><small style="opacity:.75;font-weight:400">가로 화면에서 더 넓게 날 수 있어요</small></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <div class="townsw">내 동네 <button data-town="samsong" aria-pressed="false">고양 삼송</button><button data-town="tallaght" aria-pressed="false">더블린 탈라트</button><button data-town="dublin" aria-pressed="false">더블린 시내</button><button data-town="prague" aria-pressed="false">프라하</button><button data-town="gwangalli" aria-pressed="false">부산 광안리</button><button data-town="gaeum" aria-pressed="false">창원 가음정동</button><button data-town="samsong2" aria-pressed="true">고양 삼송동 (자동 생성)</button></div>
+    <h1>새가 되어, 우리 동네</h1>
+    <p class="lede">고양 삼송 (자동 생성)동 (자동 생성). 실제 지도 데이터로 세운 건물 2,768채 위를 새가 되어 날고 걸어요. 삼송역, 창릉천 덕수교, 한우물어린이공원, 동산꽃맞이공원 같은 동네 명소를 새의 눈으로 찾아가 보세요.</p>
+    <h2>어떤 새가 될까요?</h2>
+    <div id="birds"></div>
+    <div class="row">
+      <div>
+        <h2>여행 방식</h2>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="heal" checked><span><b>힐링 모드</b><small>차도 사람도 포식자도 없는 조용한 동네를 천천히 구경해요.</small></span></label>
+          <label><input type="radio" name="mode" value="adv"><span><b>모험 모드</b><small>차와 사람이 오가는 살아있는 동네. 동네 밖 하늘엔 매가, 땅에는 길고양이가 있어요.</small></span></label>
+        </div>
+      </div>
+      <div>
+        <h2>우리 집은 어디쯤?</h2>
+        <div class="mapwrap">
+          <canvas id="homeMap" width="520" height="520" tabindex="0" aria-label="지도를 눌러 우리 집 위치 정하기"></canvas>
+          <div><p class="note">지도에서 우리 집 건물을 눌러요. 그 건물 옥상에서 출발하고, 점선 원 안이 "우리 동네"예요.</p><p class="home"><b>선택한 집</b> <span id="homeName"></span></p><p class="note">위치는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="primary" id="go">우리 집 옥상에서 출발</button>
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> 방향 · <kbd>↑</kbd><kbd>↓</kbd> 걷기/오르내리기 · <kbd>Space</kbd> 날갯짓 · <kbd>Shift</kbd> 급강하 · <kbd>X</kbd> 천천히 · <kbd>Q</kbd><kbd>E</kbd> 고개 돌리기 · <kbd>F</kbd> 내려다보기 · <kbd>Z</kbd> 관찰 · <kbd>T</kbd> 시간대</span>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card small help">
+    <h1>조작법</h1>
+    <ul>
+      <li><b>걷기</b> · <kbd>↑</kbd> 앞으로, <kbd>↓</kbd> 뒤로, <kbd>←</kbd><kbd>→</kbd> 방향. 옥상, 땅, 다리 위를 걸어 다녀요.</li>
+      <li><b>뛰기·날기</b> · <kbd>Space</kbd>를 톡 누르면 폴짝, 꾹 누르거나 공중에서 한 번 더 누르면 날아올라요. 옥상 끝에서 걸어 나가면 저절로 활공해요.</li>
+      <li><b>비행</b> · <kbd>Space</kbd>를 누르는 동안 날갯짓, 떼면 길게 활공해요. <kbd>↑</kbd><kbd>↓</kbd>로 고개를 들고 숙여요. 하얀 점이 피어오르는 곳은 상승기류예요.</li>
+      <li><b>우리 동네</b>(점선 원) 안에서는 체력이 줄지 않아요. 동네 밖에서는 날갯짓에 체력이 들고, 지렁이(체력 +30)와 코인 10개(최대 체력 +10)로 채워요.</li>
+      <li><b>발견 도감</b> · 장소(가장 높은 옥상, 다리 밑, 정자 지붕…)와 생물·풍경(잉어, 오리, 왜가리, 비둘기 떼, 감나무, 옥상 장독대…)을 찾아요. 위쪽 화살표가 가장 가까운 발견거리를 알려줘요.</li>
+      <li><b>먹이</b> · 감·산수유 열매, 나비, 잠자리에 다가가면 먹어요. 지렁이는 땅의 분홍 동그라미.</li>
+      <li><b>천천히 날기</b> · <kbd>X</kbd>(모바일은 "천천히")를 누르고 있으면 날개를 펴서 속도를 줄여요. 길잡이 새를 따라갈 때나 천천히 구경할 때 좋아요.</li>
+      <li><b>속도 내기</b> · <kbd>Shift</kbd>를 누르면 날개를 접고 급강하해 빨라져요. 떼고 <kbd>↑</kbd>를 누르면 그 속도로 솟구쳐요. <kbd>Space</kbd>를 빠르게 두 번 누르면 힘찬 날갯짓. 창릉천 위를 낮게 날면 바람길을 타요.</li>
+      <li><b>둘러보기</b> · 화면을 끌어 시점을 돌리고, 마우스 휠로 멀리·가까이, 더블클릭으로 원위치. </li><li><b>고개 돌리기</b> · <kbd>Q</kbd> 왼쪽, <kbd>E</kbd> 오른쪽으로 새가 고개를 돌려요(누르는 동안 유지, 떼면 앞으로). <kbd>F</kbd> 고개 숙여 내려다보기, <kbd>R</kbd> 올려다보기. 날면서 옆 건물 옥상이나 아래 개울을 훑어보기 좋아요.</li>
+      <li><kbd>V</kbd> 새의 눈 시점 · <kbd>Z</kbd> 관찰(망원) · <kbd>T</kbd> 낮·노을·밤</li>
+      <li><b>물속 구경</b> · 창릉천 위를 낮게 날면 잉어, 붕어, 피라미 떼가 보여요. 그림자가 지나가면 흩어지니 높이 떠서 망원으로 보면 더 잘 보여요.</li>
+      <li><b>시간대마다 다른 생물</b> · 노을엔 박쥐, 밤엔 너구리가 물가에 나와요.</li>
+    <li><b>가까이 가면 보여요</b> · 동네를 날다 보면 근처의 생물과 숨은 것들 이름이 살며시 떠올라요. 더 가까이 가서 들여다보면 짧은 이야기가 화면 아래에 나와요. 정해진 목표는 없어요. 마음 가는 곳으로 날아가 구경해요.</li>
+      <li><b>사람 구경</b> · 공원 벤치, 강아지 산책, 공놀이하는 아이들, 버스 기다리는 사람들을 위에서 내려다봐요. 빵 주는 사람 근처 부스러기는 내려앉아 쪼아 먹고, 과자 먹는 사람 손을 낮게 휙 스치면 낚아채요.</li>
+      <li><b>목욕</b> · 새 물통이나 분수에 내려앉으면 첨벙첨벙 깃털을 씻어요.</li>
+      <li><b>건물 안</b> · 어느 건물이든 벽 가까이 가면 "안 구경하기" 버튼이 떠요. 누르거나(<kbd>Enter</kbd>) 벽 쪽으로 걸어 들어가면 안으로 들어가요. 지도에 카페로 표시된 건물은 카페, 마트는 마트, 집은 거실처럼 실제 쓰임에 맞게 꾸며져요. 나올 땐 "밖으로" 문이나 버튼.</li>
+      <li><b>지붕 타기 (모험 모드)</b> · 달리는 버스나 트램 지붕에 내려앉으면 태워 줘요.</li>
+      <li><b>꿀벌</b> · 시작 화면의 새 고르기에서 꿀벌을 고르면, 풀잎, 꽃, 이슬방울이 커다랗게 보이는 벌레 시점으로 놀아요.</li>
+      <li><b>길잡이 새</b> · 한참 날아다니다 보면 길잡이 새가 날아와 내 앞에 멈춰요. 가까이 가면 동네 사람도 모르는 곳으로 데려가요. 내가 빠르면 기다려 주고, <kbd>X</kbd>로 속도를 맞춰요.</li>
+      <li><b>아기 새</b> · 우리 집 지붕 둥지의 알이 잠시 뒤 깨요. 먹이를 먹고 둥지 옆에 앉으면 아기 새에게 나눠 줘요. 여섯 번이면 아기 새들이 자라 따라다녀요.</li>
+      <li><b>날씨와 계절</b> · 오늘 날짜의 계절을 따라 나무가 바뀌어요. 나무마다 종류가 달라서, 가을엔 은행나무는 노랗게, 단풍나무는 빨갛게 물들고 소나무는 그대로 푸르러요. 낮·노을·밤은 <kbd>T</kbd>.</li>
+      <li><b>새의 눈 사진</b> · <kbd>P</kbd> 찰칵, <kbd>B</kbd> 사진첩.</li>
+    </ul>
+    <div class="go"><button class="primary" id="helpClose">계속하기</button><button class="ghost" id="again">새·집 다시 고르기</button></div>
+  </div>
+</div>
+
+<div id="loading">우리 동네 건물을 세우는 중…</div>
+</template>
+<script>window.__DEF_TOWN='prague';</script><script>(function(){
+var SZ={"samsong":2866697,"tallaght":8468319,"dublin":8375872,"prague":5267089,"gwangalli":2709613,"gaeum":2075026,"samsong2":2040730},V='mxpheymh',NAMES={"samsong":"고양 삼송","tallaght":"더블린 탈라트","dublin":"더블린 시내","prague":"프라하","gwangalli":"부산 광안리","gaeum":"창원 가음정동","samsong2":"고양 삼송동 (자동 생성)"},TITLES={"samsong":"새가 되어, 고양 삼송","tallaght":"새가 되어, 더블린 탈라트","dublin":"새가 되어, 더블린 시내","prague":"새가 되어, 프라하","gwangalli":"새가 되어, 부산 광안리","gaeum":"새가 되어, 창원 가음정동","samsong2":"새가 되어, 고양 삼송동 (자동 생성)"};
+function tpl(t){return document.getElementById('tpl-'+t).innerHTML}
+function run(town,code){try{localStorage.setItem('birdtown',town)}catch(e){}document.body.innerHTML=tpl(town);document.title=TITLES[town]||document.title;var d=document.getElementById('discBtn');if(d)d.onclick=function(){document.body.classList.toggle('showdisc')};document.querySelectorAll('.townsw button').forEach(function(x){x.onclick=function(){window.__switchTown(x.dataset.town)}});var s=document.createElement('script');s.textContent=code;document.body.appendChild(s);window.__town=town;}
+function prog(town,got){var p=document.getElementById('lp');if(!p){p=document.createElement('div');p.id='lp';p.innerHTML='<b></b><div><i></i></div><small></small>';document.body.appendChild(p)}var tot=SZ[town],f=Math.min(1,got/tot);p.querySelector('b').textContent=NAMES[town]+' 불러오는 중';p.querySelector('i').style.width=(f*100).toFixed(0)+'%';p.querySelector('small').textContent=(got/1048576).toFixed(1)+' / '+(tot/1048576).toFixed(1)+' MB · 받는 동안 동네 건물 데이터를 준비해요'}
+function boot(town){prog(town,0);fetch(town+'.js?v='+V).then(function(r){if(!r.ok)throw 0;if(!r.body||!r.body.getReader)return r.text();var rd=r.body.getReader(),ch=[],got=0;return (function pump(){return rd.read().then(function(x){if(x.done){var b=new Uint8Array(got),o=0;ch.forEach(function(c){b.set(c,o);o+=c.length});return new TextDecoder().decode(b)}ch.push(x.value);got+=x.value.length;prog(town,got);return pump()})})()}).then(function(code){run(town,code)}).catch(function(){/* fetch 가 막힌 곳에선 script src 로 다시 */var p=document.getElementById('lp');run(town,'');var sc=document.createElement('script');sc.src=town+'.js?v='+V;sc.onerror=function(){var q=document.createElement('div');q.id='lp';q.innerHTML='<b>불러오지 못했어요</b><small>새로고침해 주세요</small>';document.body.appendChild(q)};document.body.appendChild(sc)})}
+window.__switchTown=function(town){if(town===window.__town)return;try{sessionStorage.setItem('birdtown-go',town)}catch(e){}location.reload();};
+/* 폰에서 시작을 누르면 전체 화면 + 가로로 고정해요 (안드로이드 크롬. 아이폰은 돌려 달라는 안내만) */document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('#go')||!matchMedia('(pointer:coarse)').matches)return;var el=document.documentElement;try{var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;if(p&&p.then)p.then(function(){if(screen.orientation&&screen.orientation.lock)return screen.orientation.lock('landscape')}).catch(function(){})}catch(er){}},true);window.__boot=boot;var go=null;try{go=sessionStorage.getItem('birdtown-go');sessionStorage.removeItem('birdtown-go')}catch(e){}
+if(!go&&window.__DEF_TOWN)go=window.__DEF_TOWN;if(go&&SZ[go]){boot(go);return;}
+document.querySelectorAll('#towns .pick button').forEach(function(b){b.onclick=function(){boot(b.dataset.town)};});
+})();</script>
+</body>
+</html>
