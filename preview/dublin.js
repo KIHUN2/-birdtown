@@ -142,7 +142,7 @@ vec3 rbump(vec3 pos, vec3 N, float h){ vec3 dx = dFdx(pos), dy = dFdy(pos); vec3
         float sw = lin(texture2D(tDepth, suv).x); float dz = sw - (-s.z);
         occ += step(dz, -.03 * R) * smoothstep(0., 1., R * 1.6 / max(abs(-s.z - sw), .001));
       }
-      float ao = 1. - occ / float(N); ao = pow(clamp(ao, 0., 1.), 2.4);
+      float ao = 1. - occ / float(N); ao = pow(clamp(ao, 0., 1.), 2.4); ao = mix(ao, 1., smoothstep(450., 1500., w)); /* \uBA3C \uC0B0\uC5D0\uB294 \uADF8\uB298 \uACC4\uC0B0\uC774 \uC904\uBB34\uB2AC\uB97C \uB9CC\uB4E4\uC5B4\uC11C \uBE7C\uC694 */
       gl_FragColor = vec4(ao, w, 0., 1.); }`),K=T({tAO:{value:null},dir:{value:new c.Vector2}},`
     uniform sampler2D tAO; uniform vec2 dir; varying vec2 vUv;
     void main(){ vec2 c = texture2D(tAO, vUv).xy; float s = c.x * 2., ws = 2.;
