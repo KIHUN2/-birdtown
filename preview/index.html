@@ -1168,7 +1168,7 @@ polygon-clipping/dist/polygon-clipping.umd.js:
 */
 </script>
 <script>(function(){
-var SZ={"samsong":3150037,"tallaght":9010703,"dublin":9305304,"prague":6340529,"gwangalli":2984407,"gaeum":2353846,"samsong2":2315168,"live":1487815,"livew":1462924},V='my2s71c5',NAMES={"samsong":"고양 삼송","tallaght":"더블린 탈라트","dublin":"더블린 시내","prague":"프라하","gwangalli":"부산 광안리","gaeum":"창원 가음정동","samsong2":"고양 삼송동 (자동 생성)"},TITLES={"samsong":"새가 되어, 고양 삼송","tallaght":"새가 되어, 더블린 탈라트","dublin":"새가 되어, 더블린 시내","prague":"새가 되어, 프라하","gwangalli":"새가 되어, 부산 광안리","gaeum":"새가 되어, 창원 가음정동","samsong2":"새가 되어, 고양 삼송동 (자동 생성)"};
+var SZ={"samsong":3185729,"tallaght":9046305,"dublin":9340910,"prague":6376135,"gwangalli":3020107,"gaeum":2389554,"samsong2":2350894,"live":1523490,"livew":1498530},V='my2vsam0',NAMES={"samsong":"고양 삼송","tallaght":"더블린 탈라트","dublin":"더블린 시내","prague":"프라하","gwangalli":"부산 광안리","gaeum":"창원 가음정동","samsong2":"고양 삼송동 (자동 생성)"},TITLES={"samsong":"새가 되어, 고양 삼송","tallaght":"새가 되어, 더블린 탈라트","dublin":"새가 되어, 더블린 시내","prague":"새가 되어, 프라하","gwangalli":"새가 되어, 부산 광안리","gaeum":"새가 되어, 창원 가음정동","samsong2":"새가 되어, 고양 삼송동 (자동 생성)"};
 function tpl(t){return document.getElementById('tpl-'+t).innerHTML}
 function getCode(t){return fetch(t+'.js?v='+V).then(function(r){if(!r.ok)throw new Error('게임 코드를 받지 못했어요');return r.text()})}function tplOf(t){return tpl(t)}
 function lp(b,s,f){var p=document.getElementById('lp');if(!p){p=document.createElement('div');p.id='lp';p.innerHTML='<b></b><div><i></i></div><small></small>';document.body.appendChild(p)}p.querySelector('b').textContent=b;p.querySelector('i').style.width=Math.round(f*100)+'%';p.querySelector('small').textContent=s}
@@ -1185,7 +1185,7 @@ function boot(town){prog(town,0);fetch(town+'.js?v='+V).then(function(r){if(!r.o
 window.__switchTown=function(town){if(town===window.__town)return;if(town==='find'){location.reload();return}try{sessionStorage.setItem('birdtown-go',town)}catch(e){}location.reload();};
 /* 폰에서 시작을 누르면 전체 화면 + 가로로 고정해요 (안드로이드 크롬. 아이폰은 돌려 달라는 안내만) */document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('#go')||!matchMedia('(pointer:coarse)').matches)return;var el=document.documentElement;try{var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;if(p&&p.then)p.then(function(){if(screen.orientation&&screen.orientation.lock)return screen.orientation.lock('landscape')}).catch(function(){})}catch(er){}},true);window.__boot=boot;var go=null;try{go=sessionStorage.getItem('birdtown-go');sessionStorage.removeItem('birdtown-go')}catch(e){}
 if(!go&&window.__DEF_TOWN)go=window.__DEF_TOWN;if(go&&SZ[go]){boot(go);return;}
-finder();document.querySelectorAll('#towns .pick button').forEach(function(b){b.onclick=function(){boot(b.dataset.town)};});
+finder();try{var wl=sessionStorage.getItem('wild-live');if(wl){sessionStorage.removeItem('wild-live');live(JSON.parse(wl))}}catch(e){}document.querySelectorAll('#towns .pick button').forEach(function(b){b.onclick=function(){boot(b.dataset.town)};});
 })();</script>
 </body>
 </html>
