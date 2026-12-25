@@ -4046,7 +4046,7 @@ void main() {
 #start .card{width:min(472px,100vw);min-height:100%;border-radius:0;background:transparent;box-shadow:none;border:0;color:#f6f4ee;padding:clamp(18px,4vh,40px) clamp(18px,2.6vw,38px);display:flex;flex-direction:column;gap:14px;justify-content:center}
 #start h1{font-size:clamp(30px,4.6vh,46px);line-height:1.12;margin:0;color:#fff;text-shadow:0 2px 22px rgba(0,0,0,.35);text-wrap:balance}
 #start h2{font-size:15px;margin:0 0 6px;color:#d9e2ea;font-weight:400}
-#start .lede{color:#d5dde5;font-size:14px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#start .lede{flex:none;color:#d5dde5;font-size:14px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #start .townsw{color:#c4cfda;flex-wrap:wrap;font-size:13px;margin:0}#start .townsw button{border-color:rgba(255,255,255,.28);color:#eef3f8;padding:4px 11px;min-height:30px;font-weight:600;background:rgba(255,255,255,.06)}#start .townsw button[aria-pressed="false"]{display:none}#start .townsw button[aria-pressed="true"]{background:#fff;color:#152233;border-color:#fff}
 #start #birds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;position:relative;padding-bottom:104px}
 #start #birds .bird{padding:6px;border-radius:14px;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.16);color:#fff;position:static;box-shadow:none;text-align:center;backdrop-filter:blur(8px)}
