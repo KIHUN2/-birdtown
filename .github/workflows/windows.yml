@@ -1,0 +1,32 @@
+# 윈도우 시험판 만들기: 윈도우 컴퓨터에서 만들고, 켜서 화면을 찍어 windows-build 가지에 올려요
+name: windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: dotnet publish windows/BirdKing.csproj -c Release -o out/BirdKing
+      - name: files
+        shell: bash
+        run: mkdir -p out/BirdKing/game && cp -r preview/* out/BirdKing/game/ && rm -f out/BirdKing/*.xml out/BirdKing/*.pdb && ls -la out/BirdKing && du -sm out/BirdKing
+      - name: run
+        shell: pwsh
+        run: |
+          $p = Start-Process out/BirdKing/BirdKing.exe -ArgumentList '--test',"$PWD\shot",'--town','gaeum' -PassThru
+          if (-not $p.WaitForExit(1500000)) { "still running"; $p.Kill() }
+          Get-Content shot/log.txt -Encoding UTF8
+      - name: keep
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/k/app /tmp/k/shot && cp -r out/BirdKing/* /tmp/k/app/ ; rm -rf /tmp/k/app/game ; cp shot/*.png shot/log.txt /tmp/k/shot/ || true
+          cd /tmp/k && git init -q -b windows-build && git add -A && git -c user.name="github-actions" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "윈도우 시험판" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" windows-build
