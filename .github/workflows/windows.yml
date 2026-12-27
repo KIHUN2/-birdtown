@@ -17,7 +17,7 @@ jobs:
         run: dotnet publish windows/BirdKing.csproj -c Release -o out/BirdKing
       - name: files
         shell: bash
-        run: mkdir -p out/BirdKing/game && cp -r preview/* out/BirdKing/game/ && rm -f out/BirdKing/*.xml out/BirdKing/*.pdb && ls -la out/BirdKing && du -sm out/BirdKing
+        run: mkdir -p out/BirdKing/game && cp -r preview/* out/BirdKing/game/ && rm -f out/BirdKing/*Wpf.dll out/BirdKing/*.xml out/BirdKing/*.pdb && ls -la out/BirdKing && du -sm out/BirdKing
       - name: run
         shell: pwsh
         run: |
