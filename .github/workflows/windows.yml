@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: build
@@ -23,6 +23,9 @@ jobs:
         run: |
           $p = Start-Process out/BirdKing/BirdKing.exe -ArgumentList '--test',"$PWD\shot",'--town','gaeum' -PassThru
           if (-not $p.WaitForExit(1500000)) { "still running"; $p.Kill() }
+          # 두 번째로 켜면 얼마나 빨라지는지
+          $p = Start-Process out/BirdKing/BirdKing.exe -ArgumentList '--test',"$PWD\shot",'--town','gaeum' -PassThru
+          if (-not $p.WaitForExit(900000)) { "still running"; $p.Kill() }
           Get-Content shot/log.txt -Encoding UTF8
       - name: keep
         if: always()

@@ -62,6 +62,8 @@ namespace BirdKing
             await w.AddScriptToExecuteOnDocumentCreatedAsync("window.__DESKTOP='win';addEventListener('keydown',e=>{if(e.key==='F11'||(e.key==='Enter'&&e.altKey)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)chrome.webview.postMessage('full')}},true)");
             w.WebMessageReceived += (s, e) => { string m = null; try { m = e.TryGetWebMessageAsString(); } catch { } if (m == "full") SetFull(!full); else if (m != null && m.StartsWith("log ")) Log(m); };
             if (test != null) await w.AddScriptToExecuteOnDocumentCreatedAsync("addEventListener('error',e=>chrome.webview.postMessage('log error '+(e.message||'load '+(e.target&&(e.target.src||e.target.href)))),true);addEventListener('unhandledrejection',e=>chrome.webview.postMessage('log reject '+(e.reason&&e.reason.message||e.reason)))");
+            // 점검용: 그래픽카드가 없는 컴퓨터라 준비하는 동안 화면 그리기를 멈추고 시간을 재요
+            if (test != null) await w.AddScriptToExecuteOnDocumentCreatedAsync("window.__PREP=[];window.__PREPMAX=1200000;(()=>{const o=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>window.__REAL&&window.__REAL.stage===1?setTimeout(()=>o(f),4000):o(f)})()");
             Log("webview " + env.BrowserVersionString);
             w.Navigate("https://" + Host + "/index.html");
             if (test != null) _ = Test(w);
@@ -101,8 +103,9 @@ namespace BirdKing
             {
                 await Until("!!document.querySelector('#towns button[data-town]')", 60); await Task.Delay(2500); await Shot("title");
                 await w.ExecuteScriptAsync($"document.querySelector('#towns button[data-town={town}]').click()");
-                Log("ready " + await Until("window.__ready===true&&!(window.__FLY&&__FLY.on)", 420)); await Shot("choose");
+                Log("ready " + await Until("window.__ready===true&&(!__REAL.on||__REAL.stage===2)&&!(window.__FLY&&__FLY.on)", 1200)); await Shot("choose");
                 Log("gl " + await w.ExecuteScriptAsync("(()=>{const g=__game.renderer.getContext(),d=g.getExtension('WEBGL_debug_renderer_info');return [d&&g.getParameter(d.UNMASKED_RENDERER_WEBGL),__REAL.on,__REAL.stage,localStorage.getItem('birdtown-gfx-err')].join(' | ')})()"));
+                Log("prep " + await w.ExecuteScriptAsync("JSON.stringify([__REAL.prepMs,__REAL.programs,navigator.hardwareConcurrency,__PREP])"));
                 await w.ExecuteScriptAsync("document.getElementById('go').click()"); Log("started " + await Until("__game.S.started&&!__FLY.on", 300)); await Task.Delay(9000);
                 await w.ExecuteScriptAsync("__INTRO.on&&__INTRO.end()"); await Task.Delay(5000); await Shot("play");
                 SetFull(true); await Task.Delay(4000); await Shot("full"); SetFull(false);
